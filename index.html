@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="ru" data-lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NoSugar - модовые Minecraft-серверы: сборка, отладка, оптимизация</title>
+<meta name="description" content="Собираю модовые Minecraft-серверы под ключ: 100+ модов, клиент и сервер, конфликты и краши, оптимизация TPS, бэкапы, переезд между хостингами.">
+<script>
+  // язык до отрисовки: без вспышки чужого языка
+  (function () {
+    try {
+      var s = localStorage.getItem('lang');
+      if (s === 'ru' || s === 'en') { document.documentElement.dataset.lang = s; return; }
+    } catch (e) {}
+    var l = (navigator.language || '').toLowerCase();
+    document.documentElement.dataset.lang = /^(ru|be|uk|kk|ky|tg|hy|az|uz)([-_]|$)/.test(l) ? 'ru' : 'en';
+  })();
+</script>
+<style>
+  :root{
+    --bg:#08020e;
+    --panel:#101014;
+    --panel2:#141419;
+    --text:#f5f5f7dc;
+    --muted:#a1a1aa;
+    --dim:#71717a;
+    --line:rgba(255,255,255,.08);
+    --line2:rgba(255,255,255,.14);
+    --violet:#8b5cf6;
+    --violet2:#a78bfa;
+    --cyan:#22d3ee;
+    --green:#19dd4a;
+    --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; overflow-x:clip;
+  }
+  section{scroll-margin-top:80px}
+  body::before{
+    content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
+    background:
+      radial-gradient(900px 480px at 50% -12%, rgba(139,92,246,.20), transparent 70%),
+      radial-gradient(700px 420px at 88% 8%, rgba(34,211,238,.10), transparent 65%);
+  }
+  body::after{
+    content:""; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.55;
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size:56px 56px;
+    -webkit-mask-image:radial-gradient(ellipse 75% 55% at 50% 0%, #000 45%, transparent 100%);
+            mask-image:radial-gradient(ellipse 75% 55% at 50% 0%, #000 45%, transparent 100%);
+  }
+  .page{position:relative; z-index:1}
+  .wrap{max-width:1080px; margin:0 auto; padding:0 22px}
+  a{color:inherit; text-decoration:none}
+  p{margin:0}
+  h1,h2,h3{font-weight:650; letter-spacing:-.025em; margin:0}
+  .muted{color:var(--muted)}
+  
+
+  /* ---------- header ---------- */
+  header{
+    position:sticky; top:0; z-index:50;
+    background:rgba(8,8,10,.72); border-bottom:1px solid var(--line);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  }
+  .nav{display:flex; align-items:center; justify-content:space-between; gap:18px; height:62px}
+  .logo{display:flex; align-items:center; gap:10px; font-weight:650; letter-spacing:-.02em}
+  .logo i{
+    width:26px; height:26px; border-radius:8px; display:grid; place-items:center;
+    background:linear-gradient(135deg,var(--violet),var(--cyan));
+    color:#0a0a0a; font-style:normal; font-weight:800; font-size:14px;
+  }
+  .links{display:flex; gap:22px; font-size:14px; color:var(--muted)}
+  .links a{cursor:pointer}
+  .links a:hover{color:var(--text)}
+  .menu-btn{display:none; background:transparent; border:1px solid var(--line2); color:var(--text);
+    border-radius:9px; padding:7px 10px; font:inherit; font-size:13px; cursor:pointer; line-height:1}
+  .nav-right{display:flex; align-items:center; gap:10px}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    font:inherit; font-size:14px; font-weight:600; letter-spacing:-.01em;
+    padding:9px 16px; border-radius:10px; border:1px solid transparent;
+    cursor:pointer; transition:transform .18s ease, box-shadow .18s ease, background .18s ease;
+    white-space:nowrap;
+  }
+  .btn:hover{transform:translateY(-1px)}
+  .btn-primary{background:#fff; color:#0a0a0a}
+  .btn-primary:hover{box-shadow:0 8px 28px rgba(255,255,255,.16)}
+  .btn-ghost{background:rgba(255,255,255,.03); border-color:var(--line2); color:var(--text)}
+  .btn-ghost:hover{background:rgba(255,255,255,.07)}
+  .langbtn{
+    background:transparent; border:1px solid var(--line2); color:var(--muted);
+    padding:7px 11px; border-radius:9px; cursor:pointer; font:inherit; font-size:12px;
+    letter-spacing:.04em;
+  }
+  .langbtn:hover{color:var(--text); border-color:rgba(255,255,255,.28)}
+
+  /* ---------- currency ---------- */
+  .cur-select{position:relative}
+  .cur-select .langbtn{display:inline-flex; align-items:center; gap:6px; min-width:56px; justify-content:center}
+  .cur-select .langbtn::after{content:"▾"; font-size:9px; opacity:.65; line-height:1}
+  .curmenu{
+    position:absolute; top:calc(100% + 7px); right:0; min-width:78px; z-index:60;
+    background:#15151b; border:1px solid var(--line2); border-radius:10px; padding:4px;
+    display:none; box-shadow:0 18px 44px -22px rgba(0,0,0,.9);
+  }
+  .cur-select.open .curmenu{display:block}
+  .curmenu button{
+    display:block; width:100%; text-align:left; background:transparent; border:0;
+    color:var(--muted); font:inherit; font-size:12.5px; letter-spacing:.03em;
+    padding:7px 10px; border-radius:7px; cursor:pointer;
+  }
+  .curmenu button:hover{background:rgba(255,255,255,.06); color:var(--text)}
+  .curmenu button[aria-selected="true"]{color:#c4b5fd; background:rgba(139,92,246,.14)}
+
+  /* ---------- hero ---------- */
+  .hero{padding:88px 0 54px; text-align:center}
+  .badge{
+    display:inline-flex; align-items:center; gap:8px; font-size:12.5px; color:#c4b5fd;
+    background:rgba(139,92,246,.10); border:1px solid rgba(139,92,246,.28);
+    padding:6px 13px; border-radius:999px; margin-bottom:26px;
+  }
+  .badge em{
+    width:6px; height:6px; border-radius:50%; background:var(--green); font-style:normal;
+    box-shadow:0 0 12px var(--cyan);
+  }
+  .hero h1{font-size:clamp(32px,5.6vw,62px); line-height:1.06; letter-spacing:-.035em; margin:0 auto}
+  .hero h1 span{
+    background:linear-gradient(100deg,var(--violet2) 10%,var(--cyan) 90%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .lead{max-width:610px; margin:22px auto 0; color:#c3c3cc; font-size:clamp(15px,1.8vw,17.5px)}
+  .cta-row{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:30px}
+  .cta-row .btn{padding:12px 22px; font-size:14.5px}
+
+  .stats{
+    display:grid; grid-template-columns:repeat(4,1fr);
+    margin:56px 0 0; border:1px solid var(--line); border-radius:var(--radius);
+    background:rgba(16,16,20,.72);
+  }
+  .stat{position:relative; padding:20px 16px; text-align:center; border-left:1px solid var(--line)}
+  .stat:first-child{border-left:0}
+  .stat b{display:block; font-size:clamp(15px,4.2vw,22px); letter-spacing:-.03em; line-height:1.3}
+  .stat > span{font-size:12.5px; color:var(--dim)}
+  .stat .help{
+    position:absolute; top:9px; right:9px; width:17px; height:17px;
+    display:grid; place-items:center; border-radius:50%;
+    border:1px solid var(--line2); color:var(--dim); background:rgba(255,255,255,.02);
+    font-size:10.5px; font-weight:600; line-height:1; cursor:help; user-select:none;
+    transition:color .18s ease, border-color .18s ease;
+  }
+  .stat .help:hover, .stat .help:focus-visible{color:var(--text); border-color:rgba(255,255,255,.4); outline:none}
+  .stat .help::after{
+    content:attr(data-tip); position:absolute; right:-2px; top:calc(100% + 8px);
+    background:#1c1c23; border:1px solid var(--line2); color:#d6d6dd;
+    font-size:12px; font-weight:500; letter-spacing:0; line-height:1.4;
+    padding:6px 10px; border-radius:8px; white-space:nowrap;
+    opacity:0; pointer-events:none; transition:opacity .18s ease; z-index:6;
+  }
+  .stat .help:hover::after, .stat .help:focus-visible::after{opacity:1}
+
+  /* ---------- marquee ---------- */
+  .marquee{
+    margin-top:46px; border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+    overflow:hidden; padding:14px 0;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+            mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+  }
+  .marquee-track{display:flex; gap:34px; width:max-content; animation:slide 34s linear infinite}
+  .marquee-track span{font-size:13px; color:#6f6f7a; white-space:nowrap; letter-spacing:.02em}
+  .marquee-track span::after{content:"·"; margin-left:34px; color:#3a3a44}
+  @keyframes slide{to{transform:translateX(-50%)}}
+
+  /* ---------- sections ---------- */
+  section{padding:74px 0}
+  .label{
+    display:inline-flex; align-items:center; gap:8px; font-size:12px; letter-spacing:.12em;
+    text-transform:uppercase; color:var(--violet2); margin-bottom:14px;
+  }
+  .label::before{content:""; width:18px; height:1px; background:var(--violet2); opacity:.7}
+  h2{font-size:clamp(24px,3.4vw,34px); line-height:1.15}
+  .sec-sub{margin-top:12px; color:var(--muted); max-width:560px; font-size:15.5px}
+  .sec-head{margin-bottom:34px}
+
+  /* ---------- cards ---------- */
+  .grid-3{display:grid; grid-template-columns:repeat(auto-fit,minmax(285px,1fr)); gap:14px}
+  .card{
+    position:relative; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--panel); padding:22px;
+  }
+  .num{font-size:11.5px; letter-spacing:.14em; color:#5d5d68; display:block; margin-bottom:14px}
+  .card h3{font-size:16.5px; margin-bottom:7px}
+  .card p{font-size:14px; color:var(--muted); line-height:1.6}
+
+  /* ---------- skills ---------- */
+  .grid-2{display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px}
+  .skill{border:1px solid var(--line); border-radius:14px; padding:18px 20px; background:rgba(16,16,20,.6)}
+  .skill h3{font-size:14.5px; margin-bottom:5px; display:flex; align-items:center; gap:8px}
+  .skill h3::before{content:""; width:6px; height:6px; border-radius:2px; background:var(--violet); opacity:.85}
+  .skill p{font-size:13.5px; color:var(--muted)}
+
+  /* ---------- work ---------- */
+  .work{
+    border:1px solid var(--line); border-radius:var(--radius);
+    background:linear-gradient(180deg,rgba(139,92,246,.07),transparent 42%),var(--panel);
+    padding:26px; margin-bottom:14px; position:relative; overflow:hidden;
+  }
+  .work-h{display:flex; flex-wrap:wrap; gap:10px; align-items:baseline; justify-content:space-between; margin-bottom:10px}
+  .work h3{font-size:19px}
+  .chips{display:flex; flex-wrap:wrap; gap:7px; margin-top:14px}
+  .chips > span{
+    font-size:11.5px; color:#a9a9b4; border:1px solid var(--line); border-radius:999px;
+    padding:3px 10px; background:rgba(255,255,255,.02);
+  }
+  details{margin-top:16px; border-top:1px solid var(--line); padding-top:14px}
+  summary{cursor:pointer; font-size:13.5px; color:var(--violet2); list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"+ "; color:var(--violet2)}
+  details[open] summary::before{content:"− "}
+  ol.steps{margin:14px 0 0; padding-left:19px; color:#c3c3cc; font-size:14px}
+  ol.steps li{margin-bottom:8px}
+  ol.steps b{color:#fff; font-weight:600}
+
+  /* ---------- process ---------- */
+  .flow{display:grid; grid-template-columns:repeat(5,1fr); gap:1px; background:var(--line);
+    border:1px solid var(--line); border-radius:var(--radius); overflow:hidden}
+  .flow div{background:rgba(16,16,20,.75); padding:20px 16px}
+  .flow i{
+    display:grid; place-items:center; width:26px; height:26px; border-radius:50%;
+    border:1px solid rgba(139,92,246,.4); color:var(--violet2); font-style:normal;
+    font-size:12px; font-weight:700; margin-bottom:12px;
+  }
+  .flow b{display:block; font-size:13.5px; margin-bottom:5px; font-weight:600}
+  .flow span{font-size:12.5px; color:var(--dim); line-height:1.5; display:block}
+
+  /* ---------- pricing ---------- */
+  .prices{display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:14px}
+  .price-card{
+    position:relative; isolation:isolate;
+    border:1px solid var(--line); border-radius:var(--radius); padding:24px;
+    display:flex; flex-direction:column; background:var(--panel);
+    transition:border-color .25s ease, box-shadow .25s ease;
+  }
+  .price-card::before{
+    content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
+    border-radius:calc(var(--radius) - 1px); opacity:0; transition:opacity .3s ease;
+    background:radial-gradient(360px circle at var(--mx,50%) var(--my,0%), rgba(139,92,246,.20), transparent 62%);
+  }
+  .price-card > *{position:relative; z-index:1}
+  .price-card:hover{border-color:rgba(139,92,246,.34); box-shadow:0 24px 60px -34px rgba(139,92,246,.55)}
+  .price-card:hover::before{opacity:1}
+  .price-card.featured{
+    border:1px solid transparent;
+    background:
+      linear-gradient(var(--panel2),var(--panel2)) padding-box,
+      linear-gradient(135deg,rgba(139,92,246,.9),rgba(34,211,238,.7)) border-box;
+  }
+  .price-card.featured:hover{box-shadow:0 26px 70px -30px rgba(139,92,246,.65)}
+  .price-card h3{font-size:14px; color:var(--muted); font-weight:500; letter-spacing:.02em}
+  .amount{font-size:32px; letter-spacing:-.04em; margin:10px 0 4px; font-weight:650}
+  .amount small{font-size:13px; color:var(--dim); font-weight:400; letter-spacing:0}
+  .price-card ul{list-style:none; margin:16px 0 22px; padding:0; font-size:13.5px; color:#b8b8c2}
+  .price-card li{position:relative; padding-left:18px; margin-bottom:8px}
+  .price-card li::before{content:""; position:absolute; left:0; top:8px; width:6px; height:6px; border-radius:2px; background:var(--violet); opacity:.8}
+  .price-card .btn{margin-top:auto; width:100%}
+  .strip{
+    margin-top:14px; display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center;
+    justify-content:space-between; border:1px solid var(--line); border-radius:14px;
+    padding:16px 20px; background:rgba(16,16,20,.55); font-size:14px;
+  }
+  .strip b{color:var(--violet2)}
+  .price-note{font-size:12.5px; margin-top:12px; color:var(--dim)}
+
+  /* ---------- quote ---------- */
+  .quote{
+    border:1px solid var(--line); border-radius:var(--radius); padding:34px;
+    background:linear-gradient(180deg,rgba(139,92,246,.07),rgba(16,16,20,.6));
+    position:relative;
+  }
+  .quote p{font-size:clamp(16px,2.2vw,19px); line-height:1.6; color:#e6e6ec; font-style:italic}
+  .quote footer{margin-top:16px; font-size:13px; color:var(--dim); font-style:normal}
+
+  /* ---------- limits ---------- */
+  .limits{display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:12px; list-style:none; padding:0; margin:0}
+  .limits li{display:flex; gap:12px; font-size:14px; color:#b8b8c2; line-height:1.55;
+    border:1px solid var(--line); border-radius:12px; padding:14px 16px; background:rgba(16,16,20,.5)}
+  .limits li::before{content:"✕"; color:#5d5d68; font-size:12px; line-height:1.7}
+
+  /* ---------- final cta ---------- */
+  .cta-box{
+    text-align:center; border:1px solid var(--line); border-radius:24px; padding:56px 24px;
+    background:
+      radial-gradient(600px 220px at 50% 0%, rgba(139,92,246,.16), transparent 70%),
+      rgba(16,16,20,.55);
+  }
+  .cta-box h2{max-width:18ch; margin:0 auto}
+  .cta-box p{color:var(--muted); margin:14px auto 26px; max-width:440px; font-size:15px}
+
+  footer{padding:34px 0 46px; border-top:1px solid var(--line); margin-top:40px}
+  .foot{display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; font-size:12.5px; color:var(--dim)}
+
+  /* ---------- reveal ---------- */
+  .reveal{opacity:0; transform:translateY(16px); transition:opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1)}
+  .reveal.in{opacity:1; transform:none}
+
+  [data-lang="ru"] .en{display:none}
+  [data-lang="en"] .ru{display:none}
+
+  @media (max-width:860px){
+    .links{display:none}
+    .menu-btn{display:inline-flex}
+    .links.open{
+      display:flex; flex-direction:column; gap:0;
+      position:absolute; left:0; right:0; top:62px;
+      background:rgba(10,10,13,.97); border-bottom:1px solid var(--line);
+      padding:4px 22px 10px; backdrop-filter:blur(14px);
+    }
+    .links.open a{padding:12px 0; border-bottom:1px solid var(--line); font-size:15px; color:var(--text)}
+    .links.open a:last-child{border-bottom:0}
+    .links.open .mobile-only{display:block; color:var(--violet2); border-bottom:0}
+    .flow{grid-template-columns:repeat(2,1fr)}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .stat:nth-child(odd){border-left:0}
+    .stat:nth-child(n+3){border-top:1px solid var(--line)}
+  }
+  .mobile-only{display:none}
+  @media (max-width:520px){
+    .hero{padding:60px 0 40px}
+    section{padding:56px 0}
+    .nav-right > .btn-primary{display:none}
+    .flow{grid-template-columns:1fr}
+    .quote{padding:24px}
+    .work{padding:20px}
+    .stat{padding:16px 12px}
+    .stat .help{width:14px; height:14px; top:6px; right:6px; font-size:9px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .reveal{opacity:1; transform:none; transition:none}
+    .marquee-track{animation:none}
+    html{scroll-behavior:auto}
+  }
+</style>
+<noscript><style>.reveal{opacity:1; transform:none}</style></noscript>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="wrap nav">
+      <a class="logo" href="#top"><i>N</i> NoSugar</a>
+      <nav class="links" id="navlinks">
+        <a href="#services"><span class="ru">Услуги</span><span class="en">Services</span></a>
+        <a href="#skills"><span class="ru">Навыки</span><span class="en">Skills</span></a>
+        <a href="#work"><span class="ru">Работы</span><span class="en">Work</span></a>
+        <a href="#prices"><span class="ru">Цены</span><span class="en">Pricing</span></a>
+        <a class="mobile-only" href="https://t.me/Yurioverdose" target="_blank" rel="noopener"><span class="ru">Написать в Telegram</span><span class="en">Message on Telegram</span></a>
+      </nav>
+      <div class="nav-right">
+        <button class="menu-btn" id="menubtn" type="button" aria-label="Меню">☰</button>
+        <button class="langbtn" id="langbtn" type="button" aria-label="Сменить язык">RU</button>
+        <div class="cur-select" id="curselect">
+          <button class="langbtn" id="curbtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Валюта">BYN</button>
+          <div class="curmenu" id="curmenu" role="listbox" aria-label="Валюта">
+            <button type="button" role="option" data-cur-set="BYN" aria-selected="true">BYN</button>
+            <button type="button" role="option" data-cur-set="USD" aria-selected="false">USD</button>
+            <button type="button" role="option" data-cur-set="EUR" aria-selected="false">EUR</button>
+            <button type="button" role="option" data-cur-set="RUB" aria-selected="false">RUB</button>
+          </div>
+        </div>
+        <a class="btn btn-primary" href="https://t.me/Yurioverdose" target="_blank" rel="noopener">
+          <span class="ru">Написать</span><span class="en">Contact</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <!-- ============ HERO ============ -->
+    <div class="wrap hero">
+      <div class="badge"><em></em><span class="ru">Открыт к заказам</span><span class="en">Open for work</span></div>
+      <h1 class="ru">Модовые сервера,<br><span>которые стабильно работают</span></h1>
+      <h1 class="en">Modded servers that<br><span>reliably stay up</span></h1>
+      <p class="lead ru">Собираю сервер и клиент как один комплект: моды, конфликты и краши, TPS, бэкапы, переезд между хостингами. От пустого VPS до сданного сервера.</p>
+      <p class="lead en">I build the server and the client as one working set: mods, conflicts and crashes, TPS, backups, migration between hosts. From an empty VPS to a handed-over server.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://t.me/Yurioverdose" target="_blank" rel="noopener"><span class="ru">Обсудить задачу</span><span class="en">Discuss your task</span></a>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <span class="help ru" data-tip="В пределах разумного" tabindex="0" aria-label="В пределах разумного">?</span>
+          <span class="help en" data-tip="Within reason" tabindex="0" aria-label="Within reason">?</span>
+          <b class="ru">Неограниченное</b>
+          <b class="en">Unlimited mods</b>
+          <span class="ru">число модов в сборке</span><span class="en">per pack</span>
+        </div>
+        <div class="stat"><b><span class="ru">Все</span><span class="en">All</span></b><span class="ru">основные ядра</span><span class="en">major loaders</span></div>
+        <div class="stat"><b>7</b><span class="ru">дней фиксов после сдачи</span><span class="en">days of free fixes</span></div>
+        <div class="stat"><b>RU / EN</b><span class="ru">языки работы</span><span class="en">working languages</span></div>
+      </div>
+    </div>
+
+    <div class="marquee">
+      <div class="marquee-track">
+        <span>Forge</span><span>Fabric</span><span>NeoForge</span><span>Arclight</span><span>JDK 17 / 21</span><span>spark</span><span>crash-report</span><span>latest.log</span><span>mixin</span><span>TPS / MSPT</span><span>Linux</span><span>systemd</span><span>cron</span><span>SSH</span><span>FTP / SFTP</span><span>backups</span><span>migration</span>
+        <span>Forge</span><span>Fabric</span><span>NeoForge</span><span>Arclight</span><span>JDK 17 / 21</span><span>spark</span><span>crash-report</span><span>latest.log</span><span>mixin</span><span>TPS / MSPT</span><span>Linux</span><span>systemd</span><span>cron</span><span>SSH</span><span>FTP / SFTP</span><span>backups</span><span>migration</span>
+      </div>
+    </div>
+
+    <!-- ============ УСЛУГИ ============ -->
+    <section id="services">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="label"><span class="ru">Что я делаю</span><span class="en">What I do</span></div>
+          <h2 class="ru">Шесть задач, которые закрываю целиком</h2>
+          <h2 class="en">Six jobs I take end to end</h2>
+          <p class="sec-sub ru">Не просто «поставлю сборку» - доведу до состояния, когда люди заходят и играют.</p>
+          <p class="sec-sub en">Not just "install the pack" - I take it to the point where people join and play.</p>
+        </div>
+
+        <div class="grid-3">
+          <div class="card reveal"><span class="num">01</span>
+            <h3><span class="ru">Сервер с нуля</span><span class="en">Server from scratch</span></h3>
+            <p class="ru">Ядро и версия под ваш список модов, конфиги, запуск, память и аргументы JVM.</p>
+            <p class="en">Loader and version picked for your mod list, configs, launch, memory and JVM flags.</p>
+          </div>
+          <div class="card reveal"><span class="num">02</span>
+            <h3><span class="ru">Клиент и сервер синхронно</span><span class="en">Client and server in sync</span></h3>
+            <p class="ru">Одинаковый набор модов и конфигов с двух сторон — клиент не отваливается на подключении.</p>
+            <p class="en">Same mods and configs on both sides, so clients stop dropping on connect.</p>
+          </div>
+          <div class="card reveal"><span class="num">03</span>
+            <h3><span class="ru">Диагностика крашей</span><span class="en">Crash diagnosis</span></h3>
+            <p class="ru">crash-report, latest.log, mixin, конфликты версий и дубли. Нахожу причину, а не строку с ошибкой.</p>
+            <p class="en">crash-report, latest.log, mixin, version conflicts and duplicates. I find the cause, not the error line.</p>
+          </div>
+          <div class="card reveal"><span class="num">04</span>
+            <h3><span class="ru">Оптимизация</span><span class="en">Performance tuning</span></h3>
+            <p class="ru">Профилирование spark, TPS и MSPT, настройки ядра, лишние чанки и сущности.</p>
+            <p class="en">spark profiling, TPS and MSPT, loader settings, stray chunks and entities.</p>
+          </div>
+          <div class="card reveal"><span class="num">05</span>
+            <h3><span class="ru">Инфраструктура</span><span class="en">Infrastructure</span></h3>
+            <p class="ru">Бэкапы мира и конфигов по расписанию, проверка восстановления, автоперезапуск, права, порты.</p>
+            <p class="en">Scheduled world and config backups, restore tested, auto-restart, permissions, ports.</p>
+          </div>
+          <div class="card reveal"><span class="num">06</span>
+            <h3><span class="ru">Переезд и обновление</span><span class="en">Migration and updates</span></h3>
+            <p class="ru">Другой хостинг или новая версия — с сохранением мира, конфигов и прав.</p>
+            <p class="en">New host or new version — keeping world, configs and permissions.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ НАВЫКИ ============ -->
+    <section id="skills">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="label"><span class="ru">Навыки</span><span class="en">Skills</span></div>
+          <h2 class="ru">Чем работаю</h2>
+          <h2 class="en">The stack</h2>
+          <p class="sec-sub ru">Всё, что ниже, — из практики на реальных сборках, а не из списка курсов.</p>
+          <p class="sec-sub en">Everything below comes from real packs, not from a course list.</p>
+        </div>
+        <div class="grid-2">
+          <div class="skill reveal">
+            <h3><span class="ru">Ядра и версии</span><span class="en">Loaders and versions</span></h3>
+            <p class="ru">Forge, Fabric, NeoForge, Arclight — все основные, под любую задачу.</p>
+            <p class="en">Forge, Fabric, NeoForge, Arclight — all major ones, any job.</p>
+          </div>
+          <div class="skill reveal">
+            <h3>Java / JVM</h3>
+            <p class="ru">JDK 17/21, аргументы запуска, память под большие сборки.</p>
+            <p class="en">JDK 17/21, launch flags, memory for large packs.</p>
+          </div>
+          <div class="skill reveal">
+            <h3><span class="ru">Клиент и сервер</span><span class="en">Client and server</span></h3>
+            <p class="ru">Одинаковый набор модов и синхронные конфиги — без рассинхрона на подключении.</p>
+            <p class="en">Same mods and matching configs, no mismatch on connect.</p>
+          </div>
+          <div class="skill reveal">
+            <h3><span class="ru">Логи и краши</span><span class="en">Logs and crashes</span></h3>
+            <p class="ru">crash-report, latest.log, mixin, конфликты версий и дубли.</p>
+            <p class="en">crash-report, latest.log, mixin, version conflicts and duplicates.</p>
+          </div>
+          <div class="skill reveal">
+            <h3><span class="ru">Оптимизация</span><span class="en">Performance</span></h3>
+            <p class="ru">spark, TPS и MSPT, настройки ядра, чанки и сущности.</p>
+            <p class="en">spark, TPS and MSPT, loader settings, chunks and entities.</p>
+          </div>
+          <div class="skill reveal">
+            <h3><span class="ru">Инфраструктура</span><span class="en">Infrastructure</span></h3>
+            <p class="ru">Linux, SSH, systemd, cron, бэкапы и проверка восстановления.</p>
+            <p class="en">Linux, SSH, systemd, cron, backups and restore checks.</p>
+          </div>
+          <div class="skill reveal">
+            <h3><span class="ru">Хостинги</span><span class="en">Hosting</span></h3>
+            <p class="ru">FTP/SFTP, порты, перенос между машинами без потери мира.</p>
+            <p class="en">FTP/SFTP, ports, machine-to-machine moves without losing the world.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ РАБОТЫ ============ -->
+    <section id="work">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="label"><span class="ru">Работы</span><span class="en">Work</span></div>
+          <h2 class="ru">Что уже сделано</h2>
+          <h2 class="en">Selected work</h2>
+          <p class="sec-sub ru">Последние 5 заказов, с разрешения владельцев серверов.</p>
+          <p class="sec-sub en">The last five jobs, published with the owners' permission.</p>
+        </div>
+
+        <div class="work reveal">
+          <div class="work-h">
+            <h3><span class="ru">Модовый сервер под ключ, ~100 модов</span><span class="en">Turnkey modded server, ~100 mods</span></h3>
+          </div>
+          <p class="muted ru" style="font-size:14.5px">Клиентская и серверная сборки с нуля, отладка конфликтов, оптимизация, бэкапы и передача с документацией. Заказ принят по ТЗ и сдан в срок.</p>
+          <p class="muted en" style="font-size:14.5px">Client and server packs from scratch, conflict debugging, optimisation, backups and handover with documentation. Delivered against the brief and on time.</p>
+          <div class="chips"><span>Arclight</span><span>~100 <span class="ru">модов</span><span class="en">mods</span></span><span><span class="ru">клиент + сервер</span><span class="en">client + server</span></span></div>
+          <details>
+            <summary><span class="ru">Что было сделано по шагам</span><span class="en">What the job involved</span></summary>
+            <ol class="steps ru">
+              <li><b>Ядро и версия.</b> Подобрал Arclight и версию 1.20.1 под список модов и возможности хостинга.</li>
+              <li><b>Две сборки.</b> Клиентская и серверная части с одинаковым набором модов и синхронными конфигами.</li>
+              <li><b>Отладка.</b> Краши и конфликты по логам: версии, дубли, ошибки mixin.</li>
+              <li><b>Запуск.</b> JDK 17, аргументы JVM, память, автоперезапуск.</li>
+              <li><b>Оптимизация.</b> spark, TPS и MSPT, настройки ядра, чанки и сущности.</li>
+              <li><b>Надёжность.</b> Бэкапы по расписанию, проверка восстановления.</li>
+              <li><b>Сдача.</b> README: запуск, логи, что делать при падении, как обновлять.</li>
+            </ol>
+            <ol class="steps en">
+              <li><b>Loader and version.</b> Arclight and 1.20.1 matched to the mod list and host limits.</li>
+              <li><b>Two packs.</b> Client and server side with the same mods and matching configs.</li>
+              <li><b>Debugging.</b> Crashes and conflicts from logs: versions, duplicates, mixin errors.</li>
+              <li><b>Launch.</b> JDK 17, JVM flags, memory, auto-restart.</li>
+              <li><b>Performance.</b> spark, TPS and MSPT, loader settings, chunks and entities.</li>
+              <li><b>Reliability.</b> Scheduled backups, restore tested.</li>
+              <li><b>Handover.</b> README: launch, logs, what to do after a crash, how to update.</li>
+            </ol>
+          </details>
+        </div>
+
+        <div class="work reveal">
+          <div class="work-h">
+            <h3><span class="ru">Переезд сервера на другую машину хостинга</span><span class="en">Server migration to another host machine</span></h3>
+          </div>
+          <p class="muted ru" style="font-size:14.5px">В рамках того же проекта: перенос мира, конфигов и прав доступа без потери данных и с проверкой после переезда.</p>
+          <p class="muted en" style="font-size:14.5px">Within the same project: world, configs and permissions moved without data loss, then verified.</p>
+          <div class="chips"><span><span class="ru">мир + конфиги</span><span class="en">world + configs</span></span><span><span class="ru">проверка после переезда</span><span class="en">post-move check</span></span></div>
+        </div>
+
+        <div class="work reveal">
+          <div class="work-h">
+            <h3><span class="ru">Фикс конфликтов модов, 1.16.5</span><span class="en">Mod conflict fix, 1.16.5</span></h3>
+          </div>
+          <p class="muted ru" style="font-size:14.5px">Разбор конфликтов модов и стабильный запуск сборки на 1.16.5.</p>
+          <p class="muted en" style="font-size:14.5px">Mod conflict debugging and a stable launch on 1.16.5.</p>
+          <div class="chips"><span>1.16.5</span><span><span class="ru">фикс конфликтов</span><span class="en">conflict fix</span></span></div>
+        </div>
+
+        <div class="work reveal">
+          <div class="work-h">
+            <h3><span class="ru">Небольшой сервер для игры с друзьями</span><span class="en">Small server for playing with friends</span></h3>
+          </div>
+          <p class="muted ru" style="font-size:14.5px">Небольшая сборка для игры с друзьями: клиент, сервер и подключение.</p>
+          <p class="muted en" style="font-size:14.5px">A small pack for playing with friends: client, server and connectivity.</p>
+          <div class="chips"><span>1.20.1</span><span>Arclight</span><span><span class="ru">для друзей</span><span class="en">friends</span></span></div>
+        </div>
+
+        <div class="work reveal">
+          <div class="work-h">
+            <h3><span class="ru">Анархия под ключ</span><span class="en">Anarchy server turnkey</span></h3>
+          </div>
+          <p class="muted ru" style="font-size:14.5px">Анархия под ключ на Forge 1.12.2: сборка, настройка и запуск.</p>
+          <p class="muted en" style="font-size:14.5px">Turnkey anarchy server on Forge 1.12.2: pack, config and launch.</p>
+          <div class="chips"><span>1.12.2</span><span>Forge</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ПРОЦЕСС ============ -->
+    <section id="process">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="label"><span class="ru">Процесс</span><span class="en">Process</span></div>
+          <h2 class="ru">Как проходит работа</h2>
+          <h2 class="en">How the work goes</h2>
+        </div>
+        <div class="flow reveal">
+          <div><i>1</i><b><span class="ru">Задача</span><span class="en">Brief</span></b><span class="ru">Список модов, версия и лог — или просто описание словами.</span><span class="en">Mod list, version and log — or just a description.</span></div>
+          <div><i>2</i><b><span class="ru">Цена</span><span class="en">Quote</span></b><span class="ru">Называю причину и фиксированную цену до начала работы.</span><span class="en">I name the cause and a fixed price before any work.</span></div>
+          <div><i>3</i><b><span class="ru">Старт</span><span class="en">Start</span></b><span class="ru">Предоплата 50%, бэкап мира и конфигов до любых изменений.</span><span class="en">50% upfront, world and config backup before changes.</span></div>
+          <div><i>4</i><b><span class="ru">Показ</span><span class="en">Demo</span></b><span class="ru">Работающий сервер: заход, TPS, логи, восстановление из бэкапа.</span><span class="en">Working server: join, TPS, logs, restore from backup.</span></div>
+          <div><i>5</i><b><span class="ru">Фиксы</span><span class="en">Fixes</span></b><span class="ru">7 дней правок по моей части — бесплатно.</span><span class="en">7 days of fixes for anything I broke — free.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ЦЕНЫ ============ -->
+    <section id="prices">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="label"><span class="ru">Цены</span><span class="en">Pricing</span></div>
+          <h2 class="ru">Форматы работы</h2>
+          <h2 class="en">Formats and pricing</h2>
+          <p class="sec-sub ru">Точная сумма — после лога/списка модов. Цены ниже — стартовые.</p>
+          <p class="sec-sub en">The exact quote comes after I see the log/mod list. Prices below are starting points.</p>
+        </div>
+
+        <div class="prices">
+          <div class="price-card reveal">
+            <h3><span class="ru">Диагностика</span><span class="en">Diagnosis</span></h3>
+            <div class="amount"><span class="ru">от </span><span class="en">from </span><span data-price="diag">20</span> <small data-cur>BYN</small></div>
+            <ul class="ru">
+              <li>Разбор лога</li>
+              <li>Причина краша или лагов</li>
+              <li>Что менять и в каком порядке</li>
+            </ul>
+            <ul class="en">
+              <li>Log review</li>
+              <li>The actual cause</li>
+              <li>What to change, in what order</li>
+            </ul>
+            <a class="btn btn-ghost" href="https://t.me/Yurioverdose"><span class="ru">Отправить лог</span><span class="en">Send a log</span></a>
+          </div>
+
+          <div class="price-card reveal">
+            <h3><span class="ru">Быстрый старт</span><span class="en">Quick start</span></h3>
+            <div class="amount"><span class="ru">от </span><span class="en">from </span><span data-price="quick">50</span> <small data-cur>BYN</small></div>
+            <ul class="ru">
+              <li>До 40 модов</li>
+              <li>Сервер + клиент, конфиги</li>
+              <li>Бэкапы и автоперезапуск</li>
+              <li>2 круга правок</li>
+            </ul>
+            <ul class="en">
+              <li>Up to 40 mods</li>
+              <li>Server + client, configs</li>
+              <li>Backups and README</li>
+              <li>2 revision rounds</li>
+            </ul>
+            <a class="btn btn-ghost" href="https://t.me/Yurioverdose"><span class="ru">Обсудить</span><span class="en">Discuss</span></a>
+          </div>
+
+          <div class="price-card featured reveal">
+            <h3><span class="ru">Под ключ</span><span class="en">Turnkey</span></h3>
+            <div class="amount"><span class="ru">от </span><span class="en">from </span><span data-price="turnkey">250</span> <small data-cur>BYN</small></div>
+            <ul class="ru">
+              <li>100+ модов</li>
+              <li>Клиент и сервер</li>
+              <li>Оптимизация TPS</li>
+              <li>Переезд между хостингами</li>
+              <li>3 круга правок</li>
+            </ul>
+            <ul class="en">
+              <li>100+ mods</li>
+              <li>Client and server</li>
+              <li>TPS optimisation</li>
+              <li>Migration between hosts</li>
+              <li>3 revision rounds</li>
+            </ul>
+            <a class="btn btn-primary" href="https://t.me/Yurioverdose"><span class="ru">Обсудить</span><span class="en">Discuss</span></a>
+          </div>
+        </div>
+
+        <div class="strip reveal">
+          <span class="ru">Переезд или обновление сборки</span><span class="en">Migration or version update</span>
+          <span><b><span class="ru">от </span><span class="en">from </span><span data-price="migration">25</span> <span data-cur>BYN</span></b> <span class="muted ru">— другой хостинг, смена версии, перенос мира и конфигов</span><span class="muted en">— new host, version bump, world and config transfer</span></span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ============ ОТЗЫВ ============ -->
+    <section id="review">
+      <div class="wrap">
+        <div class="quote reveal">
+          <p class="ru">«У меня был запрос на подготовку модпака и запуск сервера под ключ. Исполнитель быстро включился в работу, разобрался с моими хотелками, оперативно вносил корректировки с учетом моих пожеланий. По итогу, все сделано быстро и качественно. Большое спасибо за проделанную работу, буду обращаться еще».</p>
+          <p class="en">"I needed a modpack prepared and a server launched turnkey. The work started fast, my requirements were understood, and every adjustment I asked for was made quickly. Everything was done fast and properly. Thanks — I will come back."</p>
+          <footer><span class="ru">Владелец сервера · 2026 · публикуется с разрешения</span><span class="en">Server owner · 2026 · published with permission</span></footer>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ГРАНИЦЫ ============ -->
+    <section id="limits">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <div class="label"><span class="ru">Границы</span><span class="en">Scope</span></div>
+          <h2 class="ru">Чего не делаю</h2>
+          <h2 class="en">What I don't do</h2>
+        </div>
+        <ul class="limits reveal">
+          <li><span class="ru">Плагины с нуля, донат-магазины, ивенты, кастомные механики.</span><span class="en">Custom plugins, donation stores, events, custom mechanics.</span></li>
+          <li><span class="ru">Сборки на 200+ модов и «сделайте красиво» без списка — обсуждается отдельно.</span><span class="en">200+ mod packs and open-ended "make it nice" — quoted separately.</span></li>
+          <li><span class="ru">Не обещаю, что заработают моды, конфликтующие принципиально: покажу причину и варианты.</span><span class="en">No promise that fundamentally conflicting mods will work: I show the cause and options.</span></li>
+          <li><span class="ru">Не запрашиваю пароли: доступ через панель хостинга или временный аккаунт.</span><span class="en">I never ask for passwords: access via the host panel or a temporary account.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ CTA ============ -->
+    <section id="contact" style="padding-top:0">
+      <div class="wrap">
+        <div class="cta-box reveal">
+          <h2 class="ru">Опишите задачу — отвечу с причиной и ценой</h2>
+          <h2 class="en">Describe the task — you get the cause and a price</h2>
+          <p class="ru">Обычно в течение дня. Лог и список модов ускоряют ответ.</p>
+          <p class="en">Usually within a day. A log and a mod list speed it up.</p>
+          <a class="btn btn-primary" href="https://t.me/Yurioverdose" style="padding:13px 26px">
+            <span class="ru">Telegram @Yurioverdose</span><span class="en">Telegram @Yurioverdose</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <span>NoSugar · <span class="ru">модовые серверы</span><span class="en">modded servers</span> · 2026</span>
+      <span class="ru">Minecraft — торговая марка Mojang Studios; страница не связана с Mojang и Microsoft.</span>
+      <span class="en">Minecraft is a trademark of Mojang Studios; this page is not affiliated with Mojang or Microsoft.</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var langBtn = document.getElementById('langbtn');
+    var curBtn = document.getElementById('curbtn');
+    var curSelect = document.getElementById('curselect');
+
+    // суммы по валютам; ключи совпадают с data-price в разметке
+    var PRICES = {
+      BYN: { diag: '20', quick: '50', turnkey: '250', migration: '25' },
+      USD: { diag: '6', quick: '15', turnkey: '75', migration: '8' },
+      EUR: { diag: '6', quick: '14', turnkey: '70', migration: '7' },
+      RUB: { diag: '600', quick: '1 500', turnkey: '7 500', migration: '750' }
+    };
+    // страны еврозоны — для определения валюты по локали
+    var EURO = { AT:1, BE:1, HR:1, CY:1, EE:1, FI:1, FR:1, DE:1, GR:1, IE:1, IT:1, LV:1, LT:1, LU:1, MT:1, NL:1, PT:1, SK:1, SI:1, ES:1 };
+
+    // язык браузера: кириллические локали → русский, остальное → английский
+    function detectLang() {
+      var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+      var first = String(list[0] || '').toLowerCase();
+      if (/^(ru|be|uk|kk|ky|tg|hy|az|uz)([-_]|$)/.test(first)) return 'ru';
+      return 'en';
+    }
+
+    // валюта: сначала часовой пояс (точнее локали), затем регион в локали
+    function detectCur(lang) {
+      var tz = '';
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+      if (/^Europe\/Minsk$/i.test(tz)) return 'BYN';
+      if (/^Europe\/(Moscow|Samara|Volgograd|Kirov|Saratov|Astrakhan|Ulyanovsk|Kaliningrad|Simferopol)/i.test(tz)) return 'RUB';
+      var m = /[-_]([a-z]{2})$/i.exec(lang || '');
+      var region = m ? m[1].toUpperCase() : '';
+      if (region === 'BY') return 'BYN';
+      if (region === 'RU') return 'RUB';
+      if (region && EURO[region]) return 'EUR';
+      if (/^Europe\//i.test(tz)) return 'EUR';
+      return 'USD';
+    }
+
+    function applyCur(cur) {
+      if (!PRICES[cur]) cur = 'BYN';
+      var table = PRICES[cur];
+      document.querySelectorAll('[data-price]').forEach(function (el) {
+        var key = el.getAttribute('data-price');
+        if (table[key]) el.textContent = table[key];
+      });
+      document.querySelectorAll('[data-cur]').forEach(function (el) { el.textContent = cur; });
+      curBtn.textContent = cur;
+      document.querySelectorAll('[data-cur-set]').forEach(function (b) {
+        b.setAttribute('aria-selected', b.getAttribute('data-cur-set') === cur ? 'true' : 'false');
+      });
+    }
+
+    function renderLang() {
+      langBtn.textContent = root.dataset.lang === 'ru' ? 'RU' : 'EN';
+      root.lang = root.dataset.lang;
+    }
+
+    var autoLang = detectLang();
+    var autoCur = detectCur(navigator.language || '');
+    var savedCur = null;
+    var curTouched = false;
+    var langTouched = false;
+    try {
+      var savedLang = localStorage.getItem('lang');
+      if (savedLang === 'en' || savedLang === 'ru') { root.dataset.lang = savedLang; langTouched = true; }
+      savedCur = localStorage.getItem('cur');
+      if (savedCur && PRICES[savedCur]) curTouched = true;
+    } catch (e) {}
+
+    if (!langTouched) root.dataset.lang = autoLang;
+
+    renderLang();
+    applyCur(curTouched ? savedCur : autoCur);
+
+    langBtn.addEventListener('click', function () {
+      root.dataset.lang = root.dataset.lang === 'ru' ? 'en' : 'ru';
+      renderLang();
+      try { localStorage.setItem('lang', root.dataset.lang); } catch (e) {}
+      if (!curTouched) applyCur(autoCur);
+    });
+
+    // выпадающий список валюты
+    function closeCur() {
+      curSelect.classList.remove('open');
+      curBtn.setAttribute('aria-expanded', 'false');
+    }
+    curBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var open = curSelect.classList.toggle('open');
+      curBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-cur-set]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var cur = b.getAttribute('data-cur-set');
+        applyCur(cur);
+        curTouched = true;
+        try { localStorage.setItem('cur', cur); } catch (e) {}
+        closeCur();
+      });
+    });
+    document.addEventListener('click', function (ev) {
+      if (!curSelect.contains(ev.target)) closeCur();
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') closeCur();
+    });
+
+    // мягкое появление блоков
+    var items = document.querySelectorAll('.reveal');
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+        });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      items.forEach(function (el) { io.observe(el); });
+    } else {
+      items.forEach(function (el) { el.classList.add('in'); });
+    }
+
+    // фиолетовое свечение под курсором — только карточки тарифов
+    if (window.matchMedia('(hover:hover)').matches) {
+      document.querySelectorAll('.price-card').forEach(function (card) {
+        card.addEventListener('pointermove', function (ev) {
+          var r = card.getBoundingClientRect();
+          card.style.setProperty('--mx', (ev.clientX - r.left) + 'px');
+          card.style.setProperty('--my', (ev.clientY - r.top) + 'px');
+        });
+      });
+    }
+
+    // мобильное меню
+    var menuBtn = document.getElementById('menubtn');
+    var navLinks = document.getElementById('navlinks');
+    if (menuBtn && navLinks) {
+      menuBtn.addEventListener('click', function () { navLinks.classList.toggle('open'); });
+    }
+
+    // плавный переход к разделам с учётом липкой шапки
+    document.querySelectorAll('a[href^="#"]').forEach(function (a) {
+      a.addEventListener('click', function (ev) {
+        var id = a.getAttribute('href').slice(1);
+        var target = document.getElementById(id);
+        if (!target) return;
+        ev.preventDefault();
+        var y = target.getBoundingClientRect().top + window.pageYOffset - 72;
+        window.scrollTo({ top: y < 0 ? 0 : y, behavior: 'smooth' });
+        if (navLinks) navLinks.classList.remove('open');
+      });
+    });
+  })();
+</script>
+</body>
+</html>
