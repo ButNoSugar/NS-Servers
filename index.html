@@ -375,7 +375,7 @@
         <a class="mobile-only" href="https://t.me/Yurioverdose" target="_blank" rel="noopener"><span class="ru">Написать в Telegram</span><span class="en">Message on Telegram</span></a>
       </nav>
       <div class="nav-right">
-        <button class="menu-btn" id="menubtn" type="button" aria-label="Меню">☰</button>
+        <button class="menu-btn" id="menubtn" type="button" aria-label="Меню" aria-controls="navlinks" aria-expanded="false">☰</button>
         <button class="langbtn" id="langbtn" type="button" aria-label="Сменить язык">RU</button>
         <div class="cur-select" id="curselect">
           <button class="langbtn" id="curbtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Валюта">BYN</button>
@@ -645,7 +645,7 @@
               <li>The actual cause</li>
               <li>What to change, in what order</li>
             </ul>
-            <a class="btn btn-ghost" href="https://t.me/Yurioverdose"><span class="ru">Отправить лог</span><span class="en">Send a log</span></a>
+            <a class="btn btn-ghost" href="https://t.me/Yurioverdose" target="_blank" rel="noopener"><span class="ru">Отправить лог</span><span class="en">Send a log</span></a>
           </div>
 
           <div class="price-card reveal">
@@ -663,7 +663,7 @@
               <li>Backups and README</li>
               <li>2 revision rounds</li>
             </ul>
-            <a class="btn btn-ghost" href="https://t.me/Yurioverdose"><span class="ru">Обсудить</span><span class="en">Discuss</span></a>
+            <a class="btn btn-ghost" href="https://t.me/Yurioverdose" target="_blank" rel="noopener"><span class="ru">Обсудить</span><span class="en">Discuss</span></a>
           </div>
 
           <div class="price-card featured reveal">
@@ -683,7 +683,7 @@
               <li>Migration between hosts</li>
               <li>3 revision rounds</li>
             </ul>
-            <a class="btn btn-primary" href="https://t.me/Yurioverdose"><span class="ru">Обсудить</span><span class="en">Discuss</span></a>
+            <a class="btn btn-primary" href="https://t.me/Yurioverdose" target="_blank" rel="noopener"><span class="ru">Обсудить</span><span class="en">Discuss</span></a>
           </div>
         </div>
 
@@ -731,7 +731,7 @@
           <h2 class="en">Describe the task — you get the cause and a price</h2>
           <p class="ru">Обычно в течение дня. Лог и список модов ускоряют ответ.</p>
           <p class="en">Usually within a day. A log and a mod list speed it up.</p>
-          <a class="btn btn-primary" href="https://t.me/Yurioverdose" style="padding:13px 26px">
+          <a class="btn btn-primary" href="https://t.me/Yurioverdose" target="_blank" rel="noopener" style="padding:13px 26px">
             <span class="ru">Telegram @Yurioverdose</span><span class="en">Telegram @Yurioverdose</span>
           </a>
         </div>
@@ -854,7 +854,12 @@
       if (!curSelect.contains(ev.target)) closeCur();
     });
     document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape') closeCur();
+      if (ev.key !== 'Escape') return;
+      if (curSelect.classList.contains('open')) {
+        closeCur();
+        curBtn.focus();
+      }
+      setMenu(false);
     });
 
     // мягкое появление блоков
@@ -884,8 +889,18 @@
     // мобильное меню
     var menuBtn = document.getElementById('menubtn');
     var navLinks = document.getElementById('navlinks');
+    function setMenu(open) {
+      if (!menuBtn || !navLinks) return;
+      navLinks.classList.toggle('open', open);
+      menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
     if (menuBtn && navLinks) {
-      menuBtn.addEventListener('click', function () { navLinks.classList.toggle('open'); });
+      menuBtn.addEventListener('click', function () { setMenu(!navLinks.classList.contains('open')); });
+      document.addEventListener('click', function (ev) {
+        if (!navLinks.classList.contains('open')) return;
+        if (navLinks.contains(ev.target) || menuBtn.contains(ev.target)) return;
+        setMenu(false);
+      });
     }
 
     // плавный переход к разделам с учётом липкой шапки
@@ -897,7 +912,7 @@
         ev.preventDefault();
         var y = target.getBoundingClientRect().top + window.pageYOffset - 72;
         window.scrollTo({ top: y < 0 ? 0 : y, behavior: 'smooth' });
-        if (navLinks) navLinks.classList.remove('open');
+        setMenu(false);
       });
     });
   })();
